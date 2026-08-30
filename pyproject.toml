@@ -1,0 +1,42 @@
+[project]
+name = "permission-aware-agentic-rag"
+version = "0.1.0"
+description = "Permission-aware Agentic RAG knowledge base"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "alembic>=1.16,<2",
+    "asyncmy>=0.2.10,<1",
+    "cryptography>=45,<47",
+    "fastapi>=0.116,<1",
+    "greenlet>=3.2,<4",
+    "minio>=7.2,<8",
+    "onnxruntime>=1.29,<2",
+    "pdfplumber>=0.11,<1",
+    "pillow>=11,<13",
+    "pypdfium2>=4.30,<5",
+    "rapidocr>=3.9,<4",
+    "pydantic-settings>=2.10,<3",
+    "python-multipart>=0.0.20,<1",
+    "sqlalchemy>=2.0.41,<3",
+    "uvicorn[standard]>=0.35,<1",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2",
+    "pytest>=8.4,<10",
+]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = [
+    "integration: requires the local MySQL container",
+    "minio_integration: requires configured local MinIO credentials",
+    "ocr_integration: runs the local RapidOCR ONNX model",
+    "doc_converter_integration: requires the local isolated LibreOffice service",
+    "qdrant_integration: requires the local Qdrant container",
+]

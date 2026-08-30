@@ -1,0 +1,155 @@
+services:
+  mysql:
+    image: mysql:8.4.10
+    container_name: permission-aware-rag-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${RAG_MYSQL_DATABASE:-permission_rag}
+      MYSQL_USER: ${RAG_MYSQL_USER:-rag_app}
+      MYSQL_PASSWORD: ${RAG_MYSQL_PASSWORD:-rag_dev_password}
+      MYSQL_ROOT_PASSWORD: ${RAG_MYSQL_ROOT_PASSWORD:-rag_root_dev_password}
+    ports:
+      - "127.0.0.1:${RAG_MYSQL_PORT:-3307}:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping --host=127.0.0.1 --user=root --password="$$MYSQL_ROOT_PASSWORD" --silent
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+    volumes:
+      - rag_mysql_data:/var/lib/mysql
+
+  minio:
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    container_name: permission-aware-rag-minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${RAG_MINIO_ACCESS_KEY:-permission-rag-dev}
+      MINIO_ROOT_PASSWORD: ${RAG_MINIO_SECRET_KEY:-permission-rag-dev-secret}
+    ports:
+      - "127.0.0.1:${RAG_MINIO_PORT:-9100}:9000"
+      - "127.0.0.1:${RAG_MINIO_CONSOLE_PORT:-9101}:9001"
+    command:
+      - server
+      - /data
+      - --console-address
+      - :9001
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -f
+        - http://127.0.0.1:9000/minio/health/live
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    volumes:
+      - rag_minio_data:/data
+
+  qdrant:
+    image: qdrant/qdrant:v1.19.0
+    container_name: permission-aware-rag-qdrant
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${RAG_QDRANT_PORT:-6333}:6333"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333 && printf \"GET /readyz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3'"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    volumes:
+      - rag_qdrant_data:/qdrant/storage
+
+  doc-converter:
+    build:
+      context: ./services/doc-converter
+      target: converter
+    image: permission-aware-rag-doc-converter:local
+    container_name: permission-aware-rag-doc-converter
+    restart: unless-stopped
+    environment:
+      DOC_CONVERTER_TOKEN: ${RAG_DOC_CONVERTER_TOKEN:-permission-rag-converter-dev-token}
+      DOC_CONVERTER_MAX_INPUT_BYTES: ${RAG_DOCUMENT_MAX_UPLOAD_BYTES:-104857600}
+      DOC_CONVERTER_MAX_OUTPUT_BYTES: ${RAG_DOC_CONVERTER_MAX_OUTPUT_BYTES:-209715200}
+      DOC_CONVERTER_TIMEOUT_SECONDS: ${RAG_DOC_CONVERTER_SERVER_TIMEOUT_SECONDS:-30}
+      DOC_CONVERTER_SOCKET: /run/doc-converter/converter.sock
+    read_only: true
+    user: "10001:10001"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges=true
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: 1.0
+    init: true
+    tmpfs:
+      - /work:size=268435456,mode=0700,uid=10001,gid=10001,noexec,nosuid,nodev
+      - /tmp:size=16777216,mode=0700,uid=10001,gid=10001,noexec,nosuid,nodev
+    network_mode: none
+    volumes:
+      - doc_converter_socket:/run/doc-converter
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import socket; s=socket.socket(socket.AF_UNIX); s.settimeout(2); s.connect('/run/doc-converter/converter.sock'); s.sendall(bytes.fromhex('474554202f6865616c746820485454502f312e310d0a486f73743a206c6f63616c686f73740d0a436f6e6e656374696f6e3a20636c6f73650d0a0d0a')); assert b' 200 ' in s.recv(128); s.close()"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 30s
+    stop_grace_period: 5s
+
+  doc-converter-gateway:
+    build:
+      context: ./services/doc-converter
+      target: gateway
+    image: permission-aware-rag-doc-converter-gateway:local
+    container_name: permission-aware-rag-doc-converter-gateway
+    restart: unless-stopped
+    depends_on:
+      doc-converter:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${RAG_DOC_CONVERTER_PORT:-9200}:8080"
+    read_only: true
+    user: "10002:10002"
+    group_add:
+      - "10001"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges=true
+    pids_limit: 32
+    mem_limit: 64m
+    cpus: 0.25
+    init: true
+    volumes:
+      - doc_converter_socket:/run/doc-converter
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import socket; socket.create_connection(('127.0.0.1', 8080), timeout=2).close()"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    stop_grace_period: 3s
+
+volumes:
+  rag_mysql_data:
+  rag_minio_data:
+  rag_qdrant_data:
+  doc_converter_socket:

@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>权限知识库测试台</title>
+    <link rel="stylesheet" href="/static/admin.css" />
+    <script src="/static/admin.js" defer></script>
+  </head>
+  <body>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <main id="login-view" class="login-shell">
+      <section class="login-brand" aria-label="产品介绍">
+        <div class="brand-mark">PA</div>
+        <p class="eyebrow">Permission-Aware RAG</p>
+        <h1>让每一次检索<br />都先经过权限判断。</h1>
+        <p class="brand-copy">在一个页面中验证目录继承、用户组授权、撤权即时生效与 Allowed Scope。</p>
+        <div class="security-note"><span class="pulse-dot"></span>默认拒绝 · 服务端权限计算 · 全链路版本失效</div>
+      </section>
+
+      <section class="login-panel">
+        <form id="login-form" class="login-card">
+          <div class="mini-logo">PA</div>
+          <p class="eyebrow">管理控制台</p>
+          <h2>登录后开始测试</h2>
+          <p class="muted">请使用 <code>.env</code> 中配置的管理员账号。</p>
+          <label><span>用户名</span><input id="login-username" name="username" autocomplete="username" required /></label>
+          <label><span>密码</span><input id="login-password" name="password" type="password" autocomplete="current-password" required /></label>
+          <p id="login-error" class="form-error" role="alert"></p>
+          <button class="button primary wide" type="submit">进入测试台</button>
+          <p class="login-footnote">HttpOnly 会话 Cookie · CSRF 写操作保护</p>
+        </form>
+      </section>
+    </main>
+
+    <div id="app-view" class="app-shell" hidden>
+      <aside class="sidebar">
+        <div class="sidebar-brand"><div class="brand-mark small">PA</div><div><strong>Permission RAG</strong><span>Business Console</span></div></div>
+        <nav aria-label="主导航">
+          <button class="nav-item active" data-section="workspace"><span class="nav-icon">◈</span>权限工作台</button>
+          <button class="nav-item" data-section="preview"><span class="nav-icon">◎</span>身份检索预览</button>
+          <button class="nav-item" data-section="jobs"><span class="nav-icon">↻</span>处理任务</button>
+          <button class="nav-item" data-section="evaluation"><span class="nav-icon">✓</span>效果评测</button>
+          <button class="nav-item" data-section="settings"><span class="nav-icon">⚙</span>模型服务设置</button>
+        </nav>
+        <div class="sidebar-guide"><span>STEP 10</span><strong>安全版本发布</strong><p>active-version 原子切换、目录/文件生命周期与任务重试已接入。</p></div>
+      </aside>
+
+      <section class="app-main">
+        <header class="topbar">
+          <div><p class="eyebrow">企业知识库</p><h1>权限业务测试台</h1></div>
+          <div class="topbar-actions">
+            <span class="environment-badge"><i></i> Local Development</span>
+            <div class="admin-chip"><span id="admin-avatar">A</span><div><strong id="admin-name">admin</strong><small>管理员</small></div></div>
+            <button id="logout-button" class="button ghost" type="button">退出</button>
+          </div>
+        </header>
+
+        <div class="content">
+          <section id="workspace-section" class="page-section">
+            <div class="hero-row">
+              <div><p class="eyebrow">Access Control Workspace</p><h2>构建目录树，配置可验证的访问边界</h2><p class="muted">权限只授予目录，并自动继承到子目录。根目录始终禁止授权。</p></div>
+              <button id="refresh-button" class="button secondary" type="button">刷新数据</button>
+            </div>
+
+            <div class="metrics" aria-label="业务指标">
+              <article><span>知识库</span><strong id="metric-kbs">0</strong><small>个共享根目录</small></article>
+              <article><span>活跃用户</span><strong id="metric-users">0</strong><small>可切换检索身份</small></article>
+              <article><span>直接授权</span><strong id="metric-grants">0</strong><small>用户与用户组 Grant</small></article>
+              <article class="accent"><span>Permission Version</span><strong id="metric-version">—</strong><small>任何 ACL 变化立即递增</small></article>
+            </div>
+
+            <div class="workspace-grid">
+              <article class="card folder-card">
+                <div class="card-header">
+                  <div><p class="eyebrow">01 · KNOWLEDGE TREE</p><h3>知识库目录</h3></div>
+                  <div class="card-header-actions"><select id="knowledge-base-select" aria-label="选择知识库"></select><button id="delete-knowledge-base-button" class="icon-button danger" type="button" title="删除当前知识库" aria-label="删除当前知识库">✕</button></div>
+                </div>
+                <details class="inline-create"><summary>+ 新建知识库</summary><form id="knowledge-base-form" class="compact-form two-column"><input name="name" placeholder="知识库名称" maxlength="100" required /><input name="root_name" placeholder="根目录名（默认：共享知识库）" maxlength="255" /><button class="button primary" type="submit">创建</button></form></details>
+                <div class="tree-guide"><span>+</span> 点击目录右侧加号新建子目录。右键目录可以新建或移动，也可直接拖动目录。</div>
+                <div id="folder-tree" class="folder-tree empty-state">请先创建知识库</div>
+              </article>
+
+              <article class="card principals-card">
+                <div class="card-header"><div><p class="eyebrow">02 · PRINCIPALS</p><h3>用户与用户组</h3></div></div>
+                <div class="segmented" role="tablist"><button class="active" type="button" data-principal-tab="users">用户</button><button type="button" data-principal-tab="groups">用户组</button></div>
+                <section id="users-panel" class="principal-panel">
+                  <form id="user-form" class="compact-form horizontal"><input name="username" placeholder="用户名" maxlength="100" required /><input name="display_name" placeholder="显示名称" maxlength="100" required /><button class="button primary" type="submit">创建</button></form>
+                  <div id="user-list" class="entity-list"></div>
+                </section>
+                <section id="groups-panel" class="principal-panel" hidden>
+                  <form id="group-form" class="compact-form horizontal"><input name="name" placeholder="用户组名称" maxlength="100" required /><input name="description" placeholder="说明（可选）" maxlength="500" /><button class="button primary" type="submit">创建</button></form>
+                  <div id="group-list" class="entity-list"></div>
+                  <form id="membership-form" class="compact-form membership-form"><strong>管理成员</strong><select name="group_id" aria-label="用户组" required></select><select name="user_id" aria-label="用户" required></select><button class="button primary" type="submit">加入组</button><button class="button danger-soft" type="button" id="remove-member-button">移出组</button></form>
+                </section>
+              </article>
+
+              <article class="card grant-card">
+                <div class="card-header"><div><p class="eyebrow">03 · FOLDER GRANTS</p><h3>目录授权</h3></div><span class="safe-badge">根目录保护</span></div>
+                <form id="grant-form" class="grant-form">
+                  <label><span>主体类型</span><select name="principal_type"><option value="USER">用户</option><option value="GROUP">用户组</option></select></label>
+                  <label><span>授权主体</span><select name="principal_id" required></select></label>
+                  <label><span>目标目录</span><select name="folder_id" required></select></label>
+                  <button class="button primary wide" type="submit">授予可读权限</button>
+                </form>
+                <div class="divider-label"><span>已配置 Grant</span></div><div id="grant-list" class="grant-list"></div>
+              </article>
+
+              <article class="card document-card">
+                <div class="card-header">
+                  <div><p class="eyebrow">04 · DOCUMENT LIBRARY</p><h3>目录文档</h3></div>
+                  <span id="document-folder-name" class="version-chip">请选择目录</span>
+                </div>
+                <div class="document-toolbar">
+                  <form id="document-upload-form" class="document-upload-form">
+                    <input name="file" type="file" accept=".pdf,.doc,.docx,.md,.markdown" required />
+                    <button class="button primary" type="submit">上传文档</button>
+                  </form>
+                  <p id="document-upload-hint">选择非根目录后上传。文档自动继承该目录权限。</p>
+                </div>
+                <div id="document-list" class="document-list empty-state">请选择一个非根目录</div>
+              </article>
+            </div>
+          </section>
+
+          <section id="preview-section" class="page-section" hidden>
+            <div class="hero-row">
+              <div><p class="eyebrow">IDENTITY-AWARE RETRIEVAL</p><h2>以真实用户身份预览可检索范围</h2><p class="muted">用户不需要登录。选择身份后，服务端会重新计算直接 Grant、用户组 Grant 和父目录继承。</p></div>
+              <div class="preview-selectors"><select id="preview-kb-select" aria-label="预览知识库"></select><select id="preview-user-select" aria-label="预览用户"></select><button id="preview-button" class="button primary" type="button">计算 Allowed Scope</button></div>
+            </div>
+            <div class="preview-layout">
+              <article class="card scope-card">
+                <div class="card-header"><div><p class="eyebrow">ACCESS MAP</p><h3>目录访问地图</h3></div><span id="scope-version" class="version-chip">Permission v—</span></div>
+                <div class="scope-legend"><span><i class="allowed"></i>可检索</span><span><i class="denied"></i>不可检索</span><span><i class="root"></i>共享容器</span></div>
+                <div id="scope-tree" class="scope-tree empty-state">请选择用户并计算权限</div>
+              </article>
+              <article class="card simulation-card">
+                <div class="card-header"><div><p class="eyebrow">PERMISSION-AWARE SEARCH</p><h3>权限检索入口</h3></div><span class="phase-badge">双层权限校验</span></div>
+                <label class="question-box"><span>以当前身份提问</span><textarea id="question-input" rows="4" placeholder="例如：项目 A 的交付时间是什么？"></textarea></label>
+                <button id="simulate-button" class="button dark wide" type="button">执行权限感知检索</button>
+                <div id="simulation-result" class="simulation-result"><p>先计算当前用户的 Allowed Scope，再执行 Dense + Sparse 混合检索、MySQL 候选二次验权和可选外部 Rerank。本阶段返回可信 Chunk 与引用，不生成最终答案。</p></div>
+              </article>
+            </div>
+          </section>
+
+          <section id="jobs-section" class="page-section" hidden>
+            <div class="hero-row">
+              <div><p class="eyebrow">INGESTION OPERATIONS</p><h2>解析、索引与清理任务</h2><p class="muted">查看任务租约、失败原因和重试次数。只允许对失败或取消的任务执行人工重试。</p></div>
+              <button id="refresh-jobs-button" class="button secondary" type="button">刷新任务</button>
+            </div>
+            <article class="card jobs-card">
+              <div class="job-filters">
+                <select id="job-status-filter" aria-label="任务状态"><option value="">全部状态</option><option>PENDING</option><option>RUNNING</option><option>SUCCEEDED</option><option>FAILED</option><option>CANCELLED</option></select>
+                <select id="job-type-filter" aria-label="任务类型"><option value="">全部类型</option><option>INGEST</option><option>INDEX</option><option>DELETE</option><option>DELETE_INDEX</option></select>
+                <label><input id="job-current-kb-only" type="checkbox" checked /> 仅当前知识库</label>
+              </div>
+              <div id="job-list" class="job-list empty-state">点击刷新任务</div>
+            </article>
+          </section>
+
+          <section id="evaluation-section" class="page-section" hidden>
+            <div class="hero-row">
+              <div><p class="eyebrow">RAG EVALUATION</p><h2>质量与权限安全评测</h2><p class="muted">同一套用例计算 Recall@10、MRR、答案、引用、拒答、路由和禁止文档红线。运行时使用所选用户的真实 Allowed Scope。</p></div>
+            </div>
+            <div class="evaluation-layout">
+              <article class="card evaluation-card">
+                <div class="evaluation-selectors"><select id="evaluation-kb-select" aria-label="评测知识库"></select><select id="evaluation-user-select" aria-label="评测用户"></select></div>
+                <label class="question-box"><span>评测用例 JSON</span><textarea id="evaluation-cases" rows="18">[
+  {
+    "case_id": "case-001",
+    "question": "请替换为可验证的问题",
+    "expected_document_ids": [],
+    "forbidden_document_ids": [],
+    "expected_folder_ids": [],
+    "answer_keywords": [],
+    "should_refuse": false
+  }
+]</textarea></label>
+                <button id="run-evaluation-button" class="button primary wide" type="button">运行评测</button>
+              </article>
+              <article class="card evaluation-card"><div class="card-header"><div><p class="eyebrow">REPORT</p><h3>评测报告</h3></div></div><pre id="evaluation-result" class="evaluation-result">尚未运行</pre></article>
+            </div>
+          </section>
+
+          <section id="settings-section" class="page-section" hidden>
+            <div class="hero-row">
+              <div><p class="eyebrow">MODEL PROVIDER SETTINGS</p><h2>配置外部模型服务</h2><p class="muted">Embedding、Rerank 和 LLM 设置保存到 MySQL。API Key 使用服务端密钥加密，页面不会回显明文。</p></div>
+              <button id="refresh-provider-settings-button" class="button secondary" type="button">刷新设置</button>
+            </div>
+            <div id="provider-settings-meta" class="settings-meta">正在读取模型服务设置……</div>
+            <form id="provider-settings-form" class="provider-settings-form">
+              <article class="card provider-card">
+                <div class="card-header"><div><p class="eyebrow">01 · VECTOR ENCODING</p><h3>Embedding</h3></div><div class="provider-card-actions"><span id="embedding-key-status" class="version-chip">未配置 Key</span><button id="test-embedding-button" class="button secondary compact" type="button" data-provider-test="embedding">测试连接</button></div></div>
+                <div class="provider-fields">
+                  <label><span>Provider</span><select id="embedding-provider"><option value="disabled">Disabled</option><option value="http">HTTP API</option></select></label>
+                  <label class="wide-field"><span>Endpoint</span><input id="embedding-endpoint" type="url" maxlength="2048" placeholder="https://provider.example/v1/embeddings" /></label>
+                  <label class="wide-field"><span>API Key</span><input id="embedding-api-key" type="password" maxlength="8192" autocomplete="new-password" placeholder="留空表示保留现有 Key" /></label>
+                  <label class="clear-secret"><input id="embedding-clear-api-key" type="checkbox" /> 清除已保存的 API Key</label>
+                  <label><span>Model</span><input id="embedding-model" maxlength="256" placeholder="embedding-model" /></label>
+                  <label><span>Dimension</span><input id="embedding-dimension" type="number" min="1" max="65536" value="1024" /></label>
+                  <label><span>Revision</span><input id="embedding-revision" maxlength="128" value="v1" /></label>
+                  <label><span>Timeout（秒）</span><input id="embedding-timeout" type="number" min="1" max="600" step="0.5" value="30" /></label>
+                </div>
+                <p id="embedding-test-result" class="provider-test-result" aria-live="polite">尚未测试当前配置</p>
+              </article>
+
+              <article class="card provider-card">
+                <div class="card-header"><div><p class="eyebrow">02 · CANDIDATE ORDERING</p><h3>Rerank</h3></div><div class="provider-card-actions"><span id="rerank-key-status" class="version-chip">未配置 Key</span><button id="test-rerank-button" class="button secondary compact" type="button" data-provider-test="rerank">测试连接</button></div></div>
+                <div class="provider-fields">
+                  <label><span>Provider</span><select id="rerank-provider"><option value="disabled">Disabled</option><option value="http">HTTP API</option></select></label>
+                  <label class="wide-field"><span>Endpoint</span><input id="rerank-endpoint" type="url" maxlength="2048" placeholder="https://provider.example/v1/rerank" /></label>
+                  <label class="wide-field"><span>API Key</span><input id="rerank-api-key" type="password" maxlength="8192" autocomplete="new-password" placeholder="留空表示保留现有 Key" /></label>
+                  <label class="clear-secret"><input id="rerank-clear-api-key" type="checkbox" /> 清除已保存的 API Key</label>
+                  <label><span>Model</span><input id="rerank-model" maxlength="256" placeholder="rerank-model" /></label>
+                  <label><span>最大候选数</span><input id="rerank-max-candidates" type="number" min="1" max="200" value="50" /></label>
+                  <label><span>Timeout（秒）</span><input id="rerank-timeout" type="number" min="1" max="600" step="0.5" value="20" /></label>
+                </div>
+                <p id="rerank-test-result" class="provider-test-result" aria-live="polite">尚未测试当前配置</p>
+              </article>
+
+              <article class="card provider-card">
+                <div class="card-header"><div><p class="eyebrow">03 · GROUNDED ANSWER</p><h3>LLM</h3></div><div class="provider-card-actions"><span id="llm-key-status" class="version-chip">未配置 Key</span><button id="test-llm-button" class="button secondary compact" type="button" data-provider-test="llm">测试连接</button></div></div>
+                <div class="provider-fields">
+                  <label><span>Provider</span><select id="llm-provider"><option value="disabled">Disabled</option><option value="http">HTTP API</option></select></label>
+                  <label class="wide-field"><span>Endpoint</span><input id="llm-endpoint" type="url" maxlength="2048" placeholder="https://provider.example/v1/chat/completions" /></label>
+                  <label class="wide-field"><span>API Key</span><input id="llm-api-key" type="password" maxlength="8192" autocomplete="new-password" placeholder="留空表示保留现有 Key" /></label>
+                  <label class="clear-secret"><input id="llm-clear-api-key" type="checkbox" /> 清除已保存的 API Key</label>
+                  <label><span>Model</span><input id="llm-model" maxlength="256" placeholder="chat-model" /></label>
+                  <label><span>最大输出 Token</span><input id="llm-max-output-tokens" type="number" min="64" max="16384" value="1200" /></label>
+                  <label><span>Temperature</span><input id="llm-temperature" type="number" min="0" max="1" step="0.1" value="0.1" /></label>
+                  <label><span>Timeout（秒）</span><input id="llm-timeout" type="number" min="1" max="900" step="0.5" value="60" /></label>
+                </div>
+                <p id="llm-test-result" class="provider-test-result" aria-live="polite">尚未测试当前配置</p>
+              </article>
+
+              <div class="settings-actions">
+                <p><strong>保存即生效：</strong>Web 检索和问答在下一次请求使用新配置；索引 Worker 在下一次领取任务时重新读取。更换 Embedding 模型、维度或 Revision 后，需要重新索引已有文档。</p>
+                <button id="save-provider-settings-button" class="button primary" type="submit">保存模型服务设置</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </section>
+    </div>
+
+    <div id="folder-context-menu" class="context-menu" hidden role="menu">
+      <button type="button" data-folder-context-action="create" role="menuitem"><span>+</span>新建子目录</button>
+      <button type="button" data-folder-context-action="upload" role="menuitem"><span>⇧</span>上传文档</button>
+      <button type="button" data-folder-context-action="rename" role="menuitem"><span>✎</span>重命名</button>
+      <button type="button" data-folder-context-action="move" role="menuitem"><span>↳</span>移动到……</button>
+      <button class="danger-menu" type="button" data-folder-context-action="delete" role="menuitem"><span>×</span>删除目录</button>
+    </div>
+
+    <input id="document-version-input" type="file" accept=".pdf,.doc,.docx,.md,.markdown" hidden />
+
+    <div id="folder-dialog" class="modal-backdrop" hidden>
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title">
+        <div class="modal-header"><div><p class="eyebrow">FOLDER OPERATION</p><h3 id="folder-dialog-title">目录操作</h3></div><button id="folder-dialog-close" class="icon-button" type="button" aria-label="关闭">✕</button></div>
+        <form id="folder-dialog-form">
+          <input type="hidden" name="folder_id" />
+          <label id="folder-name-field"><span>目录名称</span><input name="name" maxlength="255" autocomplete="off" /></label>
+          <label id="folder-target-field" hidden><span>新的父目录</span><select name="target_parent_id"></select></label>
+          <p id="folder-dialog-description" class="modal-description"></p>
+          <div class="modal-actions"><button id="folder-dialog-cancel" class="button ghost" type="button">取消</button><button class="button primary" type="submit">确认</button></div>
+        </form>
+      </section>
+    </div>
+
+    <div id="chunk-dialog" class="modal-backdrop" hidden>
+      <section class="modal-card chunk-modal" role="dialog" aria-modal="true" aria-labelledby="chunk-dialog-title">
+        <div class="modal-header"><div><p class="eyebrow">NORMALIZED → CHUNK</p><h3 id="chunk-dialog-title">Chunk 预览</h3></div><button id="chunk-dialog-close" class="icon-button" type="button" aria-label="关闭">✕</button></div>
+        <div id="chunk-dialog-meta" class="chunk-meta">正在读取 Chunk 产物……</div>
+        <div id="chunk-dialog-list" class="chunk-preview-list"></div>
+        <div class="modal-actions"><button id="chunk-dialog-done" class="button primary" type="button">完成</button></div>
+      </section>
+    </div>
+
+    <div id="document-dialog" class="modal-backdrop" hidden>
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="document-dialog-title">
+        <div class="modal-header"><div><p class="eyebrow">DOCUMENT OPERATION</p><h3 id="document-dialog-title">文档操作</h3></div><button id="document-dialog-close" class="icon-button" type="button" aria-label="关闭">✕</button></div>
+        <form id="document-dialog-form">
+          <input type="hidden" name="document_id" />
+          <label id="document-name-field"><span>文档名称</span><input name="name" maxlength="255" autocomplete="off" /></label>
+          <label id="document-target-field" hidden><span>目标目录</span><select name="target_folder_id"></select></label>
+          <p id="document-dialog-description" class="modal-description"></p>
+          <div class="modal-actions"><button id="document-dialog-cancel" class="button ghost" type="button">取消</button><button class="button primary" type="submit">确认</button></div>
+        </form>
+      </section>
+    </div>
+
+    <div id="version-dialog" class="modal-backdrop" hidden>
+      <section class="modal-card chunk-modal" role="dialog" aria-modal="true" aria-labelledby="version-dialog-title">
+        <div class="modal-header"><div><p class="eyebrow">VERSION HISTORY</p><h3 id="version-dialog-title">版本记录</h3></div><button id="version-dialog-close" class="icon-button" type="button" aria-label="关闭">✕</button></div>
+        <div id="version-dialog-list" class="version-list"></div>
+        <div class="modal-actions"><button id="version-dialog-done" class="button primary" type="button">完成</button></div>
+      </section>
+    </div>
+
+    <div id="confirm-dialog" class="modal-backdrop" hidden>
+      <section class="modal-card confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+        <div class="confirm-layout">
+          <span id="confirm-dialog-icon" class="confirm-icon" aria-hidden="true">!</span>
+          <div class="confirm-content">
+            <p id="confirm-dialog-eyebrow" class="eyebrow">SECURITY CONFIRMATION</p>
+            <h3 id="confirm-dialog-title">请确认操作</h3>
+            <p id="confirm-dialog-message" class="confirm-message"></p>
+          </div>
+          <button id="confirm-dialog-close" class="icon-button confirm-close" type="button" aria-label="关闭">✕</button>
+        </div>
+        <div class="modal-actions confirm-actions">
+          <button id="confirm-dialog-cancel" class="button ghost" type="button">取消</button>
+          <button id="confirm-dialog-confirm" class="button danger" type="button">确认</button>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

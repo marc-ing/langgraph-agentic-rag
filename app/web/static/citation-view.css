@@ -1,0 +1,86 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #203c33;
+  background: #f3f7f5;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+.viewer-header {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 28px;
+  border-bottom: 1px solid #dbe6e1;
+  background: rgb(255 255 255 / 96%);
+  backdrop-filter: blur(12px);
+}
+
+.viewer-header span {
+  color: #4e8a72;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.viewer-header h1 { margin: 4px 0; font-size: 18px; }
+.viewer-header p { margin: 0; color: #6b7c76; font-size: 12px; }
+.raw-link { color: #2d6c55; font-size: 12px; font-weight: 800; text-decoration: none; }
+
+.source-view {
+  width: min(1180px, calc(100% - 40px));
+  margin: 24px auto 80px;
+  overflow: hidden;
+  border: 1px solid #dbe6e1;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 16px 50px rgb(32 60 51 / 8%);
+}
+
+.source-line {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  min-height: 28px;
+  scroll-margin-top: 110px;
+  border-bottom: 1px solid #f0f3f2;
+}
+
+.source-line:last-child { border-bottom: 0; }
+.line-number {
+  padding: 6px 14px;
+  border-right: 1px solid #edf2f0;
+  color: #9aaba5;
+  background: #f8faf9;
+  font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  text-align: right;
+  text-decoration: none;
+  user-select: none;
+}
+
+.source-line code {
+  display: block;
+  padding: 6px 16px;
+  color: #2f403a;
+  font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cited-line { background: #fff5c7; }
+.cited-line .line-number { color: #765b00; background: #ffeaa0; font-weight: 800; }
+.source-line:target { outline: 2px solid #d49a00; outline-offset: -2px; }
+.empty-notice { margin: 0; padding: 48px; color: #6b7c76; text-align: center; }
+
+@media (max-width: 720px) {
+  .viewer-header { align-items: flex-start; padding: 14px 18px; flex-direction: column; gap: 9px; }
+  .source-view { width: calc(100% - 20px); margin-top: 12px; }
+  .source-line { grid-template-columns: 48px minmax(0, 1fr); scroll-margin-top: 150px; }
+  .line-number { padding-inline: 8px; }
+  .source-line code { padding-inline: 10px; }
+}

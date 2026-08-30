@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>权限知识库问答</title>
+    <link rel="stylesheet" href="/static/demo.css" />
+    <script src="/static/demo.js" defer></script>
+  </head>
+  <body>
+    <div id="demo-toast" class="demo-toast" role="status" aria-live="polite"></div>
+    <div class="demo-shell">
+      <aside class="demo-sidebar">
+        <div class="demo-brand"><span>PA</span><div><strong>Permission RAG</strong><small>安全问答演示</small></div></div>
+        <section class="identity-card">
+          <p class="eyebrow">DEMO IDENTITY</p>
+          <h2>选择问答身份</h2>
+          <p>无需登录。每个问题都会按当前用户重新计算目录权限。</p>
+          <label><span>知识库</span><select id="demo-kb-select" aria-label="选择知识库"></select></label>
+          <label><span>用户身份</span><select id="demo-user-select" aria-label="选择用户身份"></select></label>
+          <button id="demo-start-button" class="demo-button primary" type="button">进入知识库</button>
+        </section>
+        <section class="scope-card">
+          <div class="scope-title"><span>当前可见知识目录</span><strong id="demo-permission-version">v—</strong></div>
+          <div id="demo-scope-list" class="scope-list"><p>选择身份后显示</p></div>
+        </section>
+        <a class="admin-link" href="/admin">管理员控制台 →</a>
+      </aside>
+
+      <main class="chat-main">
+        <header class="chat-header">
+          <div><p class="eyebrow">PERMISSION-AWARE AGENTIC RAG</p><h1>企业知识问答</h1></div>
+          <div id="demo-session-state" class="session-state"><i></i>等待选择身份</div>
+        </header>
+
+        <section id="demo-welcome" class="welcome-panel">
+          <div class="welcome-mark">◎</div>
+          <p class="eyebrow">SECURE KNOWLEDGE ACCESS</p>
+          <h2>同一个知识库，不同的权限视图。</h2>
+          <p>选择用户后，Router Agent 只能看到该用户有权访问的目录；检索、Rerank、LLM 和引用都会再次经过权限校验。</p>
+          <div class="feature-row"><span>目录 ACL</span><span>混合检索</span><span>可信引用</span><span>即时撤权</span></div>
+        </section>
+
+        <section id="demo-conversation" class="conversation" hidden>
+          <article class="message user-message"><span class="message-avatar">你</span><div><small id="demo-user-label">当前用户</small><p id="demo-question-text"></p></div></article>
+          <article class="message assistant-message"><span class="message-avatar agent">AI</span><div class="message-body"><small>权限知识助手</small><div id="demo-route" class="route-strip"></div><p id="demo-answer-text" class="answer-text"></p><div id="demo-citations" class="citation-list"></div><div id="demo-answer-meta" class="answer-meta"></div></div></article>
+        </section>
+
+        <form id="demo-question-form" class="composer">
+          <textarea id="demo-question-input" rows="2" maxlength="4000" placeholder="请先选择用户身份，然后输入问题……" disabled required></textarea>
+          <button id="demo-send-button" class="send-button" type="submit" disabled aria-label="发送问题">↑</button>
+          <p>回答仅使用当前身份有权访问的证据；权限变化会立即中止输出。</p>
+        </form>
+      </main>
+    </div>
+  </body>
+</html>
